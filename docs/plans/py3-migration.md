@@ -2,7 +2,9 @@
 
 *Draft 2026-07-28. Written against `origin/lna` (the OPD-40 line), chimera
 `upstream/master` @ `22eaf33`, chimera-supervisor `master` @ `6c88696`,
-chimera-template @ `9b7774d`.*
+chimera-template @ `9b7774d`. Refreshed 2026-12-11 against chimera master
+`c7e6f0a` and chimera-supervisor `fd877fa`: the core PRs it tracked have all
+landed or closed (§5.2), and `RobObs.status()` is chimera-robobs #12 (§5.3).*
 
 **Status: awaiting approval. No code has been written.**
 
@@ -135,13 +137,14 @@ must be re-verified before use — do not invent methods.
 | `isTracking()` | `is_tracking()` | |
 | `isCoverOpen()` | `is_cover_open()` | `TelescopeCover` mixin |
 | `getSensors()` | **does not exist in core** | T80S/Astelco-only. At OPD-40 the OTA temperatures come from `/PWIOTA/pwi`; the telops "telescope temperatures" panel must read that object, not `get_sensors()` |
-| — | `get_pier_side()` | new, from open PR #281 (§5.2) |
+| — | `get_pier_side()` | in core since #281 (§5.2), on the `TelescopePier` mixin: gate the row on `features("TelescopePier")` |
 
 ### Dome
 
 `getAz()`→`get_az()` (float), `getMode()`→`get_mode()` (`Mode` enum),
 `isSlitOpen()`→`is_slit_open()`, `isFlapOpen()`→`is_flap_open()`.
-`DomeWindScreen` (open PR #267) adds a windscreen position worth a panel row.
+`DomeWindScreen` (in core since #267) adds a windscreen position worth a panel
+row; gate it on `features("DomeWindScreen")`, as core's `chimera-dome` does.
 
 ### Weather station — the biggest change
 
@@ -278,24 +281,30 @@ and it is the supervisor half of STATUS_UI_PLAN §1. Without it the
 supervisor panel can only show `status_summary()` as preformatted text —
 an acceptable interim, and what phase 1 will ship if the PR has not landed.
 
-### 5.2 Open chimera PRs to track
+*2026-12-11: not opened yet. chimera-supervisor master (`fd877fa`) still
+has `status_summary()` only.*
 
-| PR | Relevance |
-|---|---|
-| [#281](https://github.com/astroufsc/chimera/pull/281) pier flip in `TelescopeBase` | adds `get_pier_side()`; telops gains a pier-side row (capability-gated, so it degrades cleanly if unmerged) |
-| [#267](https://github.com/astroufsc/chimera/pull/267) `DomeWindScreen` | dome panel row, same treatment |
-| [#280](https://github.com/astroufsc/chimera/pull/280) ordered CLI shutdown on ctrl-c | telops runs a uvicorn thread; the `__stop__`-stops-the-server design must be tested against this PR's shutdown ordering. If it changes when `__stop__` is called relative to the bus, telops is a good second consumer to validate it |
-| [#279](https://github.com/astroufsc/chimera/pull/279) scheduler aborts cleanly on shutdown | changes the terminal state telops displays at shutdown |
-| [#255](https://github.com/astroufsc/chimera/pull/255) scheduler correctness fixes | scheduler state/program semantics the page renders |
+### 5.2 chimera PRs tracked in July: all landed or closed
 
-None of these block phase 1.
+| PR | Outcome | What it means for telops |
+|---|---|---|
+| [#281](https://github.com/astroufsc/chimera/pull/281) pier flip in `TelescopeBase` | merged 08-01 | `get_pier_side()` is on the `TelescopePier` mixin. The pier-side row stays capability-gated, now on the telescope's features rather than on an unmerged PR |
+| [#267](https://github.com/astroufsc/chimera/pull/267) `DomeWindScreen` | merged 07-29 | the same for the wind-screen row: gate on `features("DomeWindScreen")` |
+| [#280](https://github.com/astroufsc/chimera/pull/280) ordered CLI shutdown on ctrl-c | merged 07-29 | the bus now stays up until every object's `__stop__` has run. The `__stop__`-stops-uvicorn design must still be tested against that ordering |
+| [#255](https://github.com/astroufsc/chimera/pull/255) scheduler correctness fixes | merged 07-29 | these are the scheduler state and program semantics the page renders |
+| [#279](https://github.com/astroufsc/chimera/pull/279) scheduler aborts cleanly on shutdown | closed unmerged 07-29 | overlapped #255's `machine.py`/`executor.py` stop fixes, so the terminal state shown at shutdown is #255's |
+
+None of them blocked phase 1, and nothing in core is pending for it now.
 
 ### 5.3 lna40/docs/STATUS_UI_PLAN.md
 
 Telops **is** that plan's Phase 3 ("web panel"). The hybrid decision means:
 telops ships its own poller now; when `RobObs.status()`,
 `Scheduler.status()` and `status_changed` exist, the poller for those three
-sources is deleted and telops subscribes instead. This plan should be
+sources is deleted and telops subscribes instead. As of 2026-12-11,
+`RobObs.status()` is [chimera-robobs #12](https://github.com/astroufsc/chimera-robobs/pull/12)
+(open, deployed on OPD-40); `Scheduler.status()` and `status_changed` are not
+in core yet (STATUS_UI_PLAN rollout steps 3–4). This plan should be
 cross-referenced from STATUS_UI_PLAN §2 Phase 3 so the two do not diverge.
 
 ### 5.4 chimera-webadmin
@@ -438,7 +447,7 @@ produce a running, honest page on OPD-40.
 |---|---|
 | Supervisor panel blocked on the §5.1 PR | interim: render `status_summary()` as preformatted text; the panel upgrades in place |
 | `get_sensors()` has no core equivalent; the telescope-temperatures panel is T80S-only | read `/PWIOTA/pwi` at OPD-40; keep the panel capability-gated so a T80S deployment can still supply it |
-| uvicorn thread vs. chimera shutdown ordering (PRs #279/#280 in flight) | test `__stop__` explicitly; be a deliberate second consumer of #280 |
+| uvicorn thread vs. chimera shutdown ordering (core #280, merged 07-29) | test `__stop__` explicitly against the ordering #280 put in core |
 | Rename breaks anything pinning `chimera-t80stelops` | GitHub redirects the old URL; grep `lna40/` and `scripts/update_opd40.sh` for the old name as part of phase 0 |
 | Deploy-by-rsync means "installed ≠ running" | commit before deploy; restart chimera explicitly and note it in DEPLOYED-VERSIONS.md |
 | Broad `except` removal surfaces errors that were previously silent | intended — but expect the first night on OPD-40 to reveal real instrument-API gaps that the old page hid |
